@@ -516,3 +516,184 @@ VALUES
 COMMIT;
 
 -- FIM DA IMPLEMENTACAO DML
+
+-- =============================================
+-- 4. CONSULTAS SQL (SELECT)
+-- =============================================
+
+USE sistema_passagens_aereas;
+
+-- Consulta 01: Pesquisa de voos por origem e destino.
+-- Retorna os voos programados para a rota desejada.
+
+SELECT
+    v.numero_voo,
+    c.nome AS companhia,
+    a1.codigo_iata AS origem,
+    a2.codigo_iata AS destino,
+    v.data_partida,
+    v.data_chegada,
+    v.preco_base
+FROM voos v
+INNER JOIN companhias_aereas c
+    ON v.id_companhia = c.id_companhia
+INNER JOIN aeroportos a1
+    ON v.id_origem = a1.id_aeroporto
+INNER JOIN aeroportos a2
+    ON v.id_destino = a2.id_aeroporto
+WHERE a1.codigo_iata = 'GIG'
+    AND a2.codigo_iata = 'GRU'
+    AND v.status = 'programado'
+ORDER BY v.preco_base ASC;
+
+-- Consulta 02: Lista de passageiros de um voo.
+
+SELECT
+    v.numero_voo,
+    p.nome AS passageiro,
+    ps.assento,
+    ps.classe,
+    r.codigo_reserva
+FROM passagens ps
+INNER JOIN passageiros p
+    ON ps.id_passageiro = p.id_passageiro
+INNER JOIN voos v
+    ON ps.id_voo = v.id_voo
+INNER JOIN reservas r
+    ON ps.id_reserva = r.id_reserva
+WHERE v.numero_voo = 'G31001'
+    AND v.id_voo = 1
+    AND r.status = 'confirmada'
+ORDER BY ps.assento ASC;
+
+-- Consulta 03: Relatorio detalhado das reservas.
+
+SELECT
+    r.codigo_reserva,
+    u.nome AS cliente,
+    r.data_reserva,
+    COUNT(ps.id_passagem) AS quantidade_passagens,
+    COALESCE(SUM(ps.valor), 0) AS valor_total,
+    r.status
+FROM reservas r
+INNER JOIN usuarios u
+    ON r.id_usuario = u.id_usuario
+LEFT JOIN passagens ps
+    ON r.id_reserva = ps.id_reserva
+GROUP BY
+    r.id_reserva,
+    r.codigo_reserva,
+    u.nome,
+    r.data_reserva,
+    r.status
+ORDER BY r.data_reserva DESC;
+
+-- Consulta 04: Disponibilidade de assentos.
+-- Reservas pendentes e confirmadas ocupam assentos.
+
+SELECT
+    v.numero_voo,
+    v.capacidade,
+    COUNT(r.id_reserva) AS assentos_ocupados,
+    v.capacidade - COUNT(r.id_reserva)
+        AS assentos_disponiveis,
+    ROUND(
+        COUNT(r.id_reserva) * 100.0 / v.capacidade,
+        2
+    ) AS percentual_ocupacao
+FROM voos v
+LEFT JOIN passagens ps
+    ON v.id_voo = ps.id_voo
+LEFT JOIN reservas r
+    ON ps.id_reserva = r.id_reserva
+    AND r.status IN ('confirmada', 'pendente')
+WHERE v.status = 'programado'
+GROUP BY
+    v.id_voo,
+    v.numero_voo,
+    v.capacidade,
+    v.data_partida
+ORDER BY v.data_partida ASC;
+
+-- Consulta 05: Faturamento por companhia aerea.
+
+SELECT
+    c.nome AS companhia,
+    COUNT(ps.id_passagem) AS passagens_vendidas,
+    ROUND(AVG(ps.valor), 2) AS valor_medio_passagem,
+    SUM(ps.valor) AS faturamento_total
+FROM companhias_aereas c
+INNER JOIN voos v
+    ON c.id_companhia = v.id_companhia
+INNER JOIN passagens ps
+    ON v.id_voo = ps.id_voo
+INNER JOIN reservas r
+    ON ps.id_reserva = r.id_reserva
+INNER JOIN pagamentos pg
+    ON r.id_reserva = pg.id_reserva
+WHERE pg.status = 'aprovado'
+    AND r.status = 'confirmada'
+GROUP BY
+    c.id_companhia,
+    c.nome
+ORDER BY faturamento_total DESC;
+
+-- Consulta 06: Identificacao das rotas mais procuradas.
+
+SELECT
+    a1.codigo_iata AS origem,
+    a2.codigo_iata AS destino,
+    COUNT(ps.id_passagem) AS quantidade_passagens
+FROM voos v
+INNER JOIN aeroportos a1
+    ON v.id_origem = a1.id_aeroporto
+INNER JOIN aeroportos a2
+    ON v.id_destino = a2.id_aeroporto
+INNER JOIN passagens ps
+    ON v.id_voo = ps.id_voo
+INNER JOIN reservas r
+    ON ps.id_reserva = r.id_reserva
+WHERE r.status = 'confirmada'
+    AND v.status <> 'cancelado'
+GROUP BY
+    a1.codigo_iata,
+    a2.codigo_iata
+HAVING COUNT(ps.id_passagem) >= 2
+ORDER BY
+    quantidade_passagens DESC,
+    origem ASC,
+    destino ASC;
+
+    -- Consulta 07: Ranking de clientes por gastos.
+
+SELECT
+    u.nome AS cliente,
+    COUNT(pg.id_pagamento) AS compras_aprovadas,
+    COALESCE(SUM(pg.valor), 0) AS total_gasto
+FROM usuarios u
+LEFT JOIN reservas r
+    ON u.id_usuario = r.id_usuario
+    AND r.status = 'confirmada'
+LEFT JOIN pagamentos pg
+    ON r.id_reserva = pg.id_reserva
+    AND pg.status = 'aprovado'
+GROUP BY
+    u.id_usuario,
+    u.nome
+ORDER BY total_gasto DESC;
+
+-- Consulta 08: Relatorio financeiro de pagamentos.
+
+SELECT
+    metodo_pagamento,
+    status,
+    COUNT(id_pagamento) AS quantidade,
+    SUM(valor) AS valor_total,
+    ROUND(AVG(valor), 2) AS valor_medio
+FROM pagamentos
+GROUP BY
+    metodo_pagamento,
+    status
+ORDER BY valor_total DESC;
+
+-- FIM DAS CONSULTAS SQL
