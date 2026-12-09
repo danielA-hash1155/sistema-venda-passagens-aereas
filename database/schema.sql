@@ -697,3 +697,45 @@ GROUP BY
 ORDER BY valor_total DESC;
 
 -- FIM DAS CONSULTAS SQL
+
+-- =============================================
+-- 5. CRIACAO DE VIEW
+-- =============================================
+
+USE sistema_passagens_aereas;
+
+-- View que apresenta os bilhetes aereos
+-- das reservas confirmadas e pagas.
+
+CREATE OR REPLACE VIEW vw_bilhetes_aereos AS
+SELECT
+    r.codigo_reserva,
+    p.nome AS passageiro,
+    c.nome AS companhia,
+    v.numero_voo,
+    a1.codigo_iata AS origem,
+    a2.codigo_iata AS destino,
+    v.data_partida,
+    ps.assento,
+    ps.classe,
+    ps.valor
+FROM passagens ps
+JOIN passageiros p
+    ON ps.id_passageiro = p.id_passageiro
+JOIN reservas r
+    ON ps.id_reserva = r.id_reserva
+JOIN voos v
+    ON ps.id_voo = v.id_voo
+JOIN companhias_aereas c
+    ON v.id_companhia = c.id_companhia
+JOIN aeroportos a1
+    ON v.id_origem = a1.id_aeroporto
+JOIN aeroportos a2
+    ON v.id_destino = a2.id_aeroporto
+JOIN pagamentos pg
+    ON r.id_reserva = pg.id_reserva
+WHERE r.status = 'confirmada'
+    AND pg.status = 'aprovado'
+    AND v.status <> 'cancelado';
+
+-- FIM DA CRIACAO DE VIEW
